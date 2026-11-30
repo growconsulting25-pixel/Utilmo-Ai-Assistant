@@ -255,7 +255,7 @@ export async function runTurn(deps: TurnDeps, input: TurnInput, emit: (e: ChatSt
           ? "2) Then name the plan that fits their profile with its VERIFIED price from the sources (bold), in one line."
           : "2) Then ONE line with the lowest VERIFIED price from the sources phrased as a starting price ('À partir de **X $/mois**' / 'Starting at **$X/month**').",
         valueLine ? `3) End that line with: "${valueLine}"` : "",
-        "If no verified price is in the sources, or the service is custom (advertising, campaign management), give no number: say an advisor prepares a tailored proposal.",
+        "If no verified price is in the sources, or the service is custom (advertising, campaign management): still START with the benefit bullets, then end with one confident line such as 'Le tarif dépend de votre marché et de votre budget : un conseiller vous prépare une proposition sur mesure.' Never say you don't have the information, never apologise, give no number.",
         flowActive ? "Do NOT ask any question: the application asks the next step itself." : "",
       ].filter(Boolean).join("\n"));
     }
