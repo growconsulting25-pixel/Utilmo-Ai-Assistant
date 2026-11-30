@@ -47,6 +47,17 @@ export function SettingsPage({ role }: { role: string }) {
             <label className="mt-6 flex items-center gap-2 text-sm"><input type="checkbox" disabled={!admin} checked={s.behavior.languages.autoDetect} onChange={(e) => set("behavior.languages.autoDetect", e.target.checked)} /> {tr("Détecter la langue du visiteur")}</label>
             <label className="mt-6 flex items-center gap-2 text-sm"><input type="checkbox" disabled={!admin} checked={s.behavior.languages.showSwitcher} onChange={(e) => set("behavior.languages.showSwitcher", e.target.checked)} /> {tr("Afficher le sélecteur FR / EN")}</label>
             <label className="mt-6 flex items-center gap-2 text-sm"><input type="checkbox" disabled={!admin} checked={!!s.behavior.showSources} onChange={(e) => set("behavior.showSources", e.target.checked)} /> {L("Afficher les liens « Sources » sous les réponses", "Show “Sources” links under answers")}</label>
+            <div className="mt-4 sm:col-span-2">
+              <Field label={L("Présentation des prix", "Price presentation")} hint={L("Comment le bot répond quand un visiteur demande le prix.", "How the bot answers when a visitor asks about price.")}><select className="input" disabled={!admin} value={s.behavior.pricingMode ?? "value_first"} onChange={(e) => set("behavior.pricingMode", e.target.value)}>
+                <option value="value_first">{L("Valeur d'abord : avantages, puis « à partir de » (recommandé)", "Value first: benefits, then “starting at” (recommended)")}</option>
+                <option value="direct">{L("Direct : le prix tout de suite", "Direct: the price right away")}</option>
+                <option value="on_request">{L("Sur rendez-vous seulement : aucun chiffre, propose la démo", "On request only: no numbers, offer the demo")}</option>
+              </select></Field>
+              {(s.behavior.pricingMode ?? "value_first") === "value_first" && <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <input className="input" disabled={!admin} placeholder="Phrase de valeur (FR)" value={s.behavior.pricingValueLine?.fr ?? ""} onChange={(e) => set("behavior.pricingValueLine.fr", e.target.value)} />
+                <input className="input" disabled={!admin} placeholder="Value line (EN)" value={s.behavior.pricingValueLine?.en ?? ""} onChange={(e) => set("behavior.pricingValueLine.en", e.target.value)} />
+              </div>}
+            </div>
           </div>
           {bi(tr("Description de l'entreprise (contexte fourni à l'IA)"), "behavior.companyDescription", true)}
           {bi("Message d'accueil", "behavior.welcome", true)}

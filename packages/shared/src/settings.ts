@@ -37,6 +37,12 @@ export const SettingsSchema = z.object({
     defaultLanguage: z.enum(["fr", "en"]).default("fr"),
     /** Show "Sources:" links under answers in the chat (always kept in the admin). */
     showSources: z.boolean().default(false),
+    /**
+     * How prices are presented. value_first: benefits first, then a verified "starting at" price and the value line,
+     * then the flow keeps qualifying. direct: answer prices straight away. on_request: never give a number, offer a demo.
+     */
+    pricingMode: z.enum(["value_first", "direct", "on_request"]).default("value_first"),
+    pricingValueLine: I18n.default({ fr: "Souvent rentabilisé avec une seule transaction.", en: "Often pays for itself with a single deal." }),
     languages: z.object({
       enabled: z.array(z.enum(["fr", "en"])).min(1).default(["fr", "en"]),
       autoDetect: z.boolean().default(true),

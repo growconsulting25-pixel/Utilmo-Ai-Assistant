@@ -237,6 +237,30 @@ export async function runTurn(deps: TurnDeps, input: TurnInput, emit: (e: ChatSt
   }
   const conflicts = await store.openConflicts().catch(() => [] as OpenConflict[]);
 
+  // 7b) Price presentation (value first by default): never a bare number.
+  const pricingAsked = !supportMode && !security && (analysis.intents.includes("PRICING_QUESTION") || /\b(prix|co[uû]ts?|co[uû]te|combien|tarifs?|abonnement|forfaits?|price|pricing|cost|costs|how much|plans?)\b/i.test(message));
+  if (pricingAsked) {
+    const mode = s.behavior.pricingMode;
+    const qualified = profile.flags?.flow_step === "done" || (!!val(profile, "brokerage") && !!val(profile, "services_interest"));
+    const valueLine = s.behavior.pricingValueLine[language];
+    decision.guidance = decision.guidance.filter((g) => !/^Answer ONLY the visitor's question/.test(g));
+    if (mode === "on_request") {
+      decision.guidance.push("The visitor asks about price. Do NOT give any number or range. In one short line say pricing depends on their needs (team size, services) and that an advisor gives exact pricing in a free 15-minute demo." + (flowActive ? " Do NOT ask any question: the application asks the next step itself." : ""));
+      decision.offerBooking = bookingAvailable;
+    } else if (mode === "value_first") {
+      decision.guidance.push([
+        "The visitor asks about price. Present VALUE FIRST, never a bare number. Format (max ~45 words):",
+        "1) 2-3 bullet points (2-6 words each) of concrete benefits for a real estate broker, from the sources, matching their needs if known.",
+        qualified
+          ? "2) Then name the plan that fits their profile with its VERIFIED price from the sources (bold), in one line."
+          : "2) Then ONE line with the lowest VERIFIED price from the sources phrased as a starting price ('À partir de **X $/mois**' / 'Starting at **$X/month**').",
+        valueLine ? `3) End that line with: "${valueLine}"` : "",
+        "If no verified price is in the sources, or the service is custom (advertising, campaign management), give no number: say an advisor prepares a tailored proposal.",
+        flowActive ? "Do NOT ask any question: the application asks the next step itself." : "",
+      ].filter(Boolean).join("\n"));
+    }
+  }
+
   // 8) Generate the grounded reply (streamed).
   const turnContext = buildTurnContext({
     language, state: decision.state, chunks, conflicts: conflicts.slice(0, 6), profileSummary: profileForPrompt(profile),
