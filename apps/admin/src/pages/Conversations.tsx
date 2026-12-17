@@ -48,9 +48,11 @@ function ConversationDetail({ id, role }: { id: string; role: string }) {
   // Live view: refresh every 4 s while a handoff is requested or a team member is in the conversation.
   useEffect(() => {
     if (!data || (!human && data.conversation.escalation_status !== "requested")) return;
-    const t = setInterval(() => { if (document.visibilityState === "visible") reload(); }, 4000);
+    // Bounded: 5 s polling for at most 20 minutes per view (an old tab left open must not poll forever).
+    const started = Date.now();
+    const t = setInterval(() => { if (Date.now() - started > 20 * 60_000) { clearInterval(t); return; } if (document.visibilityState === "visible") reload(); }, 5000);
     return () => clearInterval(t);
-  }, [data, human]);
+  }, [data?.conversation?.id, data?.conversation?.escalation_status, human]);
   const takeover = async (active: boolean) => { await api(`/conversations/${id}/takeover`, { body: { active } }); reload(); };
   const sendReply = async (e: React.FormEvent) => {
     e.preventDefault(); if (!reply.trim()) return; setSending(true);
