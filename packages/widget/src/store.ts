@@ -160,12 +160,32 @@ export class WidgetStore {
 
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   /** While a human handoff is in progress, poll the server so advisor replies appear live. */
+  /**
+   * Poll for a team member's replies only while it is useful: the chat is open, the tab is visible,
+   * and a handoff is recent (or an agent replied recently). Polling forever on every page view after an
+   * old handoff burned thousands of function calls a day.
+   */
+  private pollStartedAt = 0;
+  private lastAgentCount = 0;
   ensurePolling() {
-    const want = (this.state.handoff || this.state.humanActive) && !!this.state.token;
+    const open = this.state.floatingOpen || this.state.inlineVisible;
+    const want = (this.state.handoff || this.state.humanActive) && !!this.state.token && open;
     if (want && !this.pollTimer) {
-      this.pollTimer = setInterval(() => { if (document.visibilityState === "visible" && this.state.status === "idle") void this.syncFromServer(); }, 4000);
-    } else if (!want && this.pollTimer) { clearInterval(this.pollTimer); this.pollTimer = null; }
+      this.pollStartedAt = Date.now();
+      this.lastAgentCount = this.state.messages.filter((m) => m.role === "agent").length;
+      const tick = () => {
+        const agents = this.state.messages.filter((m) => m.role === "agent").length;
+        if (agents !== this.lastAgentCount) { this.lastAgentCount = agents; this.pollStartedAt = Date.now(); }
+        const idleMs = Date.now() - this.pollStartedAt;
+        if (idleMs > 20 * 60_000) { this.stopPolling(); return; }
+        if (document.visibilityState === "visible" && this.state.status === "idle") void this.syncFromServer();
+        // 5 s for the first 3 minutes, then every 20 s.
+        this.pollTimer = setTimeout(tick, idleMs < 3 * 60_000 ? 5000 : 20000);
+      };
+      this.pollTimer = setTimeout(tick, 5000);
+    } else if (!want && this.pollTimer) this.stopPolling();
   }
+  private stopPolling() { if (this.pollTimer) clearTimeout(this.pollTimer); this.pollTimer = null; }
 
   retry(failed: UIMessage) {
     const idx = this.state.messages.findIndex((m) => m.id === failed.id);
@@ -193,10 +213,11 @@ export class WidgetStore {
   setFloatingOpen(open: boolean) {
     if (open === this.state.floatingOpen) return;
     this.set({ floatingOpen: open, unread: open ? 0 : this.state.unread });
+    this.ensurePolling();
     if (open) this.api.track("chat_opened", this.state.token, { surface: "floating" });
     this.fire(open ? "open" : "close");
   }
-  setInlineVisible(v: boolean) { this.set({ inlineVisible: v, unread: v ? 0 : this.state.unread }); }
+  setInlineVisible(v: boolean) { this.set({ inlineVisible: v, unread: v ? 0 : this.state.unread }); this.ensurePolling(); }
 
   // ------------------------------------------------------------- persistence
   private retentionMs() { return (this.state.config?.settings.privacy.sessionRetentionDays ?? 30) * 86400_000; }
